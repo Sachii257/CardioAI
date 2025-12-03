@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cardio AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .mode-btn.active { background-color: #eff6ff; color: #2563EB; border-color: #3b82f6; }
+        /* Chat Scrollbar */
+        #chat_log::-webkit-scrollbar { width: 5px; }
+        #chat_log::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 5px; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white font-sans">
+
+    <div class="max-w-5xl mx-auto p-6 pb-32">
+        <header class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold text-blue-400 tracking-wider">❤️ Cardio AI</h1>
+            <span class="bg-blue-900 text-blue-200 px-3 py-1 rounded text-xs font-mono">v4.0 Ultimate</span>
+        </header>
+
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <button onclick="showMode('home')" id="btn_mode_a" class="mode-btn bg-slate-800 p-4 rounded-xl border border-slate-700 hover:border-blue-500 transition shadow-lg">
+                <div class="text-xl font-bold">🏠 Home Screening</div>
+                <p class="text-xs text-gray-400">Lifestyle Assessment</p>
+            </button>
+            <button onclick="showMode('clinical')" id="btn_mode_b" class="mode-btn bg-slate-800 p-4 rounded-xl border border-slate-700 hover:border-emerald-500 transition shadow-lg">
+                <div class="text-xl font-bold">🏥 Clinical Doctor</div>
+                <p class="text-xs text-gray-400">Medical Reports & ECG</p>
+            </button>
+        </div>
+
+        <div id="insights" class="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4 fade-in">
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-lg">
+                <h3 class="text-gray-400 text-xs uppercase mb-2 font-bold tracking-wider">Risk Factors Analysis</h3>
+                 <div class="bg-slate-900 rounded h-48 flex items-center justify-center overflow-hidden relative">
+                     <img id="img_insight" src="" class="w-full h-full object-contain" style="display:none" alt="Insight image">
+                     <div id="img_placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 text-gray-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m4-4h.01M12 20c4.418 0 8-3.582 8-8s-3.582-8-8-8-8 3.582-8 8 3.582 8 8 8z" />
+                        </svg>
+                        <div class="text-xs text-gray-400">Insights unavailable</div>
+                     </div>
+                 </div>
+            </div>
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex flex-col justify-center items-center shadow-lg">
+                <div class="text-sm text-gray-400 mb-2">PREDICTION SCORE</div>
+                <div id="res_score" class="text-6xl font-black text-blue-400">--%</div>
+                <div id="res_badge" class="text-sm bg-slate-700 px-3 py-1 rounded-full mt-3">Ready</div>
+            </div>
+        </div>
+
+        <div id="home_mode" class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-2xl fade-in hidden">
+            <h2 class="text-xl font-bold mb-6 text-blue-400 flex items-center gap-2">📄 Patient Lifestyle Form</h2>
+            <div class="text-xs text-gray-400 mb-4">Enter numeric values (years, cm, kg, mmHg). Use the selectors for Yes/No.</div>
+            <form onsubmit="predict(event, 'mode_a')" class="grid grid-cols-2 gap-5">
+                <div><label class="text-xs text-gray-500 uppercase font-bold">Age</label><input id="a_age" type="number" min="0" max="120" step="1" class="w-full bg-slate-900 p-3 rounded border border-slate-600 focus:border-blue-500 outline-none" required placeholder="Years"></div>
+                <div><label class="text-xs text-gray-500 uppercase font-bold">Gender</label><select id="a_gender" class="w-full bg-slate-900 p-3 rounded border border-slate-600" title="1 = Female, 2 = Male"><option value="1">Female</option><option value="2">Male</option></select></div>
+                <div><label class="text-xs text-gray-500 uppercase font-bold">Height (cm)</label><input id="a_height" type="number" min="50" max="250" step="0.1" class="w-full bg-slate-900 p-3 rounded border border-slate-600" required placeholder="e.g. 170" title="Height in centimeters"></div>
+                <div><label class="text-xs text-gray-500 uppercase font-bold">Weight (kg)</label><input id="a_weight" type="number" min="20" max="300" step="0.1" class="w-full bg-slate-900 p-3 rounded border border-slate-600" required placeholder="e.g. 70" title="Weight in kilograms"></div>
+                <div><label class="text-xs text-gray-500 uppercase font-bold">Sys BP</label><input id="a_bp" type="number" placeholder="120" min="50" max="300" class="w-full bg-slate-900 p-3 rounded border border-slate-600" required title="Systolic blood pressure in mmHg"></div>
+                <div><label class="text-xs text-gray-500 uppercase font-bold">Dia BP</label><input id="a_bp_lo" type="number" placeholder="80" min="30" max="200" class="w-full bg-slate-900 p-3 rounded border border-slate-600" required title="Diastolic blood pressure in mmHg"></div>
+
+                <div class="col-span-2 grid grid-cols-3 gap-4 bg-slate-900 p-4 rounded-xl border border-slate-700">
+                    <label class="flex flex-col"><span class="text-xs text-gray-500 mb-1">Smoker?</span><select id="a_smoke" class="bg-slate-800 p-2 rounded" title="Select Yes if the patient smokes"><option>No</option><option>Yes</option></select></label>
+                    <label class="flex flex-col"><span class="text-xs text-gray-500 mb-1">Alcohol?</span><select id="a_alco" class="bg-slate-800 p-2 rounded" title="Select Yes if the patient drinks alcohol"><option>No</option><option>Yes</option></select></label>
+                    <label class="flex flex-col"><span class="text-xs text-gray-500 mb-1">Active?</span><select id="a_active" class="bg-slate-800 p-2 rounded" title="Select Yes if physically active regularly"><option>No</option><option>Yes</option></select></label>
+                </div>
+                <button class="col-span-2 bg-blue-600 hover:bg-blue-500 p-3 rounded-xl font-bold shadow-lg transition-transform active:scale-95">ANALYZE RISK</button>
+            </form>
+        </div>
+
+        <div id="clinical_mode" class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-2xl fade-in hidden">
+            <h2 class="text-xl font-bold mb-6 text-emerald-400 flex items-center gap-2">🩺 Clinical Lab Report</h2>
+            <div class="text-xs text-gray-400 mb-3">Clinical inputs are numeric; leave blank to use defaults. Placeholders show typical ranges.</div>
+            <form onsubmit="predict(event, 'mode_b')" class="grid grid-cols-3 gap-3">
+                <input id="b_age" name="b_age" type="number" min="0" max="120" placeholder="Age (0-120)" class="bg-slate-900 p-2 rounded border border-slate-600" title="Age in years">
+                <input id="b_sex" name="b_sex" type="number" min="0" max="1" placeholder="Sex (0:F / 1:M)" class="bg-slate-900 p-2 rounded border border-slate-600" title="0 = Female, 1 = Male">
+                <input id="b_cp" name="b_cp" type="number" min="0" max="3" placeholder="Chest Pain (0-3)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_trestbps" name="b_trestbps" type="number" min="50" max="300" placeholder="Rest BP (mmHg)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_chol" name="b_chol" type="number" min="0" max="1000" placeholder="Cholesterol (mg/dL)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_fbs" name="b_fbs" type="number" min="0" max="1" placeholder="Fasting BS (0/1)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_restecg" name="b_restecg" type="number" min="0" max="2" placeholder="Rest ECG (0-2)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_thalach" name="b_thalach" type="number" min="50" max="250" placeholder="Max HR (bpm)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_exang" name="b_exang" type="number" min="0" max="1" placeholder="Exang (0/1)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_oldpeak" name="b_oldpeak" type="number" step="0.1" min="0" placeholder="Oldpeak (>=0)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_slope" name="b_slope" type="number" min="0" max="2" placeholder="Slope (0-2)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_ca" name="b_ca" type="number" min="0" max="4" placeholder="Major V. (0-4)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <input id="b_thal" name="b_thal" type="number" min="0" max="3" placeholder="Thal (0-3)" class="bg-slate-900 p-2 rounded border border-slate-600">
+                <button class="col-span-3 bg-emerald-600 hover:bg-emerald-500 p-3 rounded-xl font-bold shadow-lg mt-2 transition-transform active:scale-95">RUN DIAGNOSIS</button>
+            </form>
+
+            <div class="mt-8 pt-6 border-t border-slate-700">
+                <h3 class="text-indigo-400 font-bold mb-3 text-sm uppercase">🫀 ECG Signal Analysis (Deep Learning)</h3>
+                <div class="flex gap-4 bg-slate-900 p-3 rounded-xl border border-slate-600">
+                    <input type="file" id="ecg_file" class="text-sm text-gray-400 w-full file:bg-indigo-600 file:border-0 file:rounded file:text-white file:px-3 file:py-1 hover:file:bg-indigo-500">
+                    <button onclick="scanECG()" class="bg-indigo-600 px-6 rounded font-bold hover:bg-indigo-500 text-sm">SCAN</button>
+                </div>
+                <div id="ecg_res" class="mt-3 text-xs text-yellow-400 font-mono"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <button onclick="toggleChat()" class="fixed bottom-6 right-6 bg-blue-600 p-4 rounded-full shadow-2xl text-2xl hover:scale-110 transition z-50">💬</button>
+    
+    <div id="chat_box" class="hidden fixed bottom-24 right-6 w-80 md:w-96 bg-slate-800 border border-slate-600 rounded-2xl shadow-2xl flex flex-col overflow-hidden z-50" style="height: 500px;">
+        <div class="bg-blue-600 p-3 font-bold flex justify-between items-center shadow">
+            <span class="flex items-center gap-2">🤖 AI Health Assistant</span>
+            <button onclick="toggleChat()" class="text-white hover:text-gray-300">✕</button>
+        </div>
+        
+        <div class="bg-slate-700 p-2 flex gap-2 text-xs border-b border-slate-600">
+            <button onclick="startNewChat()" class="flex-1 bg-slate-600 hover:bg-slate-500 py-1 rounded text-white">➕ New Chat</button>
+            <button onclick="showHistory()" class="flex-1 bg-slate-600 hover:bg-slate-500 py-1 rounded text-white">📜 History</button>
+            <button onclick="clearHistory()" class="flex-1 bg-red-900 hover:bg-red-800 py-1 rounded text-red-200">🗑️ Clear</button>
+        </div>
+
+        <div id="chat_log" class="flex-1 p-4 overflow-y-auto space-y-3 text-sm bg-slate-900">
+            </div>
+
+        <form onsubmit="sendChat(event)" class="p-3 border-t border-slate-600 flex gap-2 bg-slate-800">
+            <input id="chat_input" type="text" class="flex-1 bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white outline-none focus:border-blue-500" placeholder="Ask about heart health...">
+            <button class="bg-blue-600 px-4 rounded hover:bg-blue-500 font-bold">➤</button>
+        </form>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
