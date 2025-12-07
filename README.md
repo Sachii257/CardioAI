@@ -6,14 +6,13 @@
 
 ---
 ## 🎤 Project Presentation (PPT)
-<<<<<<< HEAD
+
 [Click here to .0view the PPT](https://docs.google.com/presentation/d/12d6iTzoMQVUg4mbYKKv6GYb-YsJKnNEY/edit?usp=drivesdk&ouid=105593912033251703421&rtpof=true&sd=true)
 
-=======
+
 [Click here to view the PPT](https://docs.google.com/presentation/d/12d6iTzoMQVUg4mbYKKv6GYb-YsJKnNEY/edit?usp=drivesdk&ouid=105593912033251703421&rtpof=true&sd=true)
 
----
->>>>>>> 637d61d368f55eca94b49c59617fcde1351391e9
+
 
 **Cardio AI** is an intelligent healthcare application designed to bridge the gap between accessible home screening and professional clinical diagnosis. It leverages a **Dual-Model Architecture** combined with **Deep Learning** for raw ECG signal analysis, providing a comprehensive tool for both patients and doctors.
 
