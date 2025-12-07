@@ -8,3 +8,8 @@ matplotlib
 seaborn
 tensorflow
 google-generativeai
+Authlib
+requests
+google-cloud-firestore
+bcrypt
+email-validator

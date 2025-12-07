@@ -6,6 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
     showMode('home');
     // Load Chat History if available
     loadChatHistory(); 
+    // Load notification permission and notifications if allowed
+    if (typeof checkNotifPermission === 'function') checkNotifPermission();
 });
 
 // --- MODE SWITCHER ---
@@ -66,7 +68,7 @@ async function predict(e, mode) {
 
     try {
         const res = await fetch(`/predict/${mode}`, {
-            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), credentials: 'same-origin'
         });
         const result = await res.json();
         
@@ -91,6 +93,112 @@ function updateResult(score) {
         badge.innerText = "✅ LOW RISK";
         badge.className = "text-sm bg-emerald-600 px-3 py-1 rounded-full mt-3 font-bold";
     }
+    // Refresh notifications after analysis
+    if (typeof fetchNotifications === 'function') fetchNotifications();
+}
+
+// --- NOTIFICATIONS ---
+function toggleNotifications() {
+    const dd = document.getElementById('notif_dropdown');
+    if (!dd) return;
+    dd.classList.toggle('hidden');
+    if (!dd.classList.contains('hidden')) fetchNotifications();
+}
+
+
+// --- PERMISSION FLOW ---
+async function checkNotifPermission() {
+    try {
+        const res = await fetch('/notifications/permission', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.allowed === true) {
+            // allowed: fetch notifications
+            fetchNotifications();
+        } else if (data.allowed === false) {
+            // denied: do nothing (no notifications)
+            const badge = document.getElementById('notif_count');
+            if (badge) badge.style.display = 'none';
+        } else {
+            // null/undefined -> ask user via modal
+            const modal = document.getElementById('notif_perm_modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+    } catch (e) { console.error('Failed to check notif permission', e); }
+}
+
+async function setNotifPermission(allow) {
+    try {
+        const res = await fetch('/notifications/permission', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({allow}), credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const modal = document.getElementById('notif_perm_modal');
+        if (modal) modal.classList.add('hidden');
+        if (data.allowed) fetchNotifications();
+    } catch (e) { console.error('Failed to set notif permission', e); }
+}
+
+async function fetchNotifications() {
+    try {
+        const res = await fetch('/notifications', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        renderNotifications(data.notifications || [], data.count || 0);
+    } catch (e) { console.error('Failed to fetch notifications', e); }
+}
+
+function renderNotifications(items, unreadCount) {
+    const list = document.getElementById('notif_list');
+    const badge = document.getElementById('notif_count');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!items.length) {
+        list.innerHTML = '<div class="p-3 text-sm text-gray-400">No notifications</div>';
+        badge.style.display = 'none';
+        return;
+    }
+    items.forEach(n => {
+        const readClass = n.read ? 'text-gray-300' : 'text-white font-semibold';
+        const html = `<div class="px-3 py-2 border-b border-slate-700">
+            <div class="flex justify-between items-start">
+                <div class="text-sm ${readClass}">${n.title}</div>
+                <div class="text-xs text-gray-400">${new Date(n.ts).toLocaleString()}</div>
+            </div>
+            <div class="text-xs text-gray-300 mt-1">${n.message}</div>
+            <div class="text-right mt-2"><button onclick="markRead('${n.id}')" class="text-xs text-blue-300">Mark read</button></div>
+        </div>`;
+        list.insertAdjacentHTML('beforeend', html);
+    });
+    if (unreadCount > 0) {
+        badge.innerText = unreadCount;
+        badge.style.display = 'inline-block';
+    } else {
+        badge.style.display = 'none';
+    }
+}
+
+async function markRead(id) {
+    try {
+        const res = await fetch('/notifications/mark_read', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({id}), credentials: 'same-origin' });
+        if (res.ok) {
+            // hide dropdown and refresh
+            const dd = document.getElementById('notif_dropdown');
+            if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
+            fetchNotifications();
+        } else {
+            fetchNotifications();
+        }
+    } catch (e) { console.error(e); }
+}
+
+async function clearNotifications() {
+    try {
+        await fetch('/notifications/clear', { method: 'POST', credentials: 'same-origin' });
+        // hide dropdown immediately and refresh
+        const dd = document.getElementById('notif_dropdown');
+        if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
+        fetchNotifications();
+    } catch (e) { console.error(e); }
 }
 
 // --- ECG ---
@@ -101,7 +209,7 @@ async function scanECG() {
     const fd = new FormData(); fd.append('file', fileInput.files[0]);
     document.getElementById('ecg_res').innerText = "Analyzing...";
     
-    const res = await fetch('/predict/ecg', { method: 'POST', body: fd });
+    const res = await fetch('/predict/ecg', { method: 'POST', body: fd, credentials: 'same-origin' });
     const result = await res.json();
     
     document.getElementById('ecg_res').innerText = result.error ? "Error" : `Diagnosis: ${result.diagnosis} (${result.confidence}%)`;
@@ -162,7 +270,7 @@ function appendAIMsg(text) {
 async function sendChat(e) {
     e.preventDefault();
     const input = document.getElementById('chat_input');
-    const msg = input.value;
+    const msg = input.value.trim();
     if (!msg) return;
 
     appendUserMsg(msg);
@@ -171,13 +279,27 @@ async function sendChat(e) {
 
     try {
         const res = await fetch('/chat', {
-            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: msg})
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({message: msg}),
+            credentials: 'same-origin'
         });
+        
+        if (!res.ok) {
+            appendAIMsg('Error: ' + res.statusText);
+            return;
+        }
+        
         const data = await res.json();
-        appendAIMsg(data.reply);
-        saveChat('ai', data.reply);
+        if (data.reply) {
+            appendAIMsg(data.reply);
+            saveChat('ai', data.reply);
+        } else {
+            appendAIMsg('No response received.');
+        }
     } catch (err) {
-        appendAIMsg("Error connecting to AI.");
+        console.error('Chat error:', err);
+        appendAIMsg("Error connecting to AI. " + err.message);
     }
 }
 
@@ -203,3 +325,21 @@ function setInsightImage(src) {
 
     img.src = src;
 }
+
+// --- PROFILE DROPDOWN ---
+function toggleProfile() {
+    const dd = document.getElementById('profile_dropdown');
+    if (!dd) return;
+    dd.classList.toggle('hidden');
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('profile_wrap');
+    if (!wrap) return;
+    const dd = document.getElementById('profile_dropdown');
+    if (!dd) return;
+    if (!wrap.contains(e.target)) {
+        if (!dd.classList.contains('hidden')) dd.classList.add('hidden');
+    }
+});

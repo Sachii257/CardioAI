@@ -4,6 +4,9 @@ import joblib
 import os
 import matplotlib.pyplot as plt
 import seaborn as sns
+import warnings
+# Reduce TensorFlow verbosity (suppress INFO logs like oneDNN notices)
+os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')
 from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, VotingClassifier
@@ -42,9 +45,13 @@ def train_mode_a():
         print("✅ Mode A Trained")
         joblib.dump(model, 'models/model_mode_a.pkl')
         
-        # Save Insight Image
+        # Save Insight Image (avoid seaborn palette-without-hue FutureWarning)
         plt.figure(figsize=(10, 6))
-        sns.barplot(x=features, y=model.coef_[0], palette='viridis')
+        coef = model.coef_[0]
+        colors = plt.cm.viridis(np.linspace(0, 1, len(features)))
+        plt.bar(features, coef, color=colors)
+        plt.xticks(rotation=45)
+        plt.title('Feature coefficients - Mode A')
         save_plot(plt, 'importance_mode_a.png')
     except Exception as e: print(f"Error Mode A: {e}")
 
@@ -56,7 +63,8 @@ def train_mode_b():
         X = df.drop(columns=[target])
         y = df[target]
         
-        clf1 = XGBClassifier(use_label_encoder=False, eval_metric='logloss')
+        # Recent xgboost versions ignore `use_label_encoder`; omit it to avoid warnings
+        clf1 = XGBClassifier(eval_metric='logloss')
         clf2 = RandomForestClassifier(n_estimators=100)
         model = VotingClassifier(estimators=[('xgb', clf1), ('rf', clf2)], voting='soft')
         model.fit(X, y)
@@ -73,7 +81,12 @@ def train_mode_b():
 def train_ecg_models():
     print("\n--- Training Mode C (ECG Analysis) ---")
     try:
-        train = pd.read_csv('datasets/ecg/mitbih_train.csv', header=None)
+        ecg_path = os.path.join('datasets', 'ecg', 'mitbih_train.csv')
+        if not os.path.exists(ecg_path):
+            print(f"Error Mode C: Missing file {ecg_path}")
+            print("⚠️ Download the MIT-BIH training CSV (mitbih_train.csv) and place it in 'datasets/ecg/'. Skipping ECG training.")
+            return
+        train = pd.read_csv(ecg_path, header=None)
         
         # Limit data for faster training demonstration (use full data for production)
         train_sample = train.sample(n=5000, random_state=42) 

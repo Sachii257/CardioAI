@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin - Users</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen p-6">
+  <div class="max-w-6xl mx-auto">
+    <h1 class="text-2xl font-bold text-amber-300 mb-4">Users (Admin)</h1>
+    <div class="overflow-x-auto bg-slate-800 rounded border border-slate-700">
+      <table class="w-full text-sm">
+        <thead class="text-left text-gray-300">
+          <tr>
+            <th class="p-2">UID</th>
+            <th class="p-2">Email</th>
+            <th class="p-2">Name</th>
+            <th class="p-2">Role</th>
+            <th class="p-2">Auth</th>
+            <th class="p-2">Email Verified</th>
+            <th class="p-2">Created At</th>
+            <th class="p-2">Last Login</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr class="border-t border-slate-700 even:bg-slate-900/30">
+            <td class="p-2 align-top">{{ u.get('uid') or u.get('_doc_id') or '—' }}</td>
+            <td class="p-2 align-top">{{ u.get('email') or '—' }}</td>
+            <td class="p-2 align-top">{{ u.get('name') or '—' }}</td>
+            <td class="p-2 align-top">{{ u.get('role') or '—' }}</td>
+            <td class="p-2 align-top">{{ u.get('auth_type') or '—' }}</td>
+            <td class="p-2 align-top">{{ u.get('email_verified') if u.get('email_verified') is not none else '—' }}</td>
+            <td class="p-2 align-top">{{ u.get('created_at')|format_ts }}</td>
+            <td class="p-2 align-top">{{ u.get('last_login')|format_ts }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="p-4 text-center text-gray-400">No users found</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mt-4">
+      <a href="{{ url_for('index') }}" class="text-sm text-gray-300">← Back to Home</a>
+    </div>
+  </div>
+</body>
+</html>

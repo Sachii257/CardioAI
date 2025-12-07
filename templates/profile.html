@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Profile - Cardio AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white">
+    <div class="max-w-3xl mx-auto p-6">
+        <a href="{{ url_for('index') }}" class="text-sm text-gray-300 underline">← Back</a>
+        <div class="bg-slate-800 p-6 rounded-lg mt-4 shadow">
+            <div class="flex flex-col md:flex-row items-center gap-4">
+                <img src="{{ user.get('picture') or url_for('static', filename='images/avatar.svg') }}" alt="avatar" class="w-28 h-28 rounded-full border border-slate-700">
+                <div class="flex-1">
+                    <div class="text-3xl font-bold text-blue-300">{{ user.get('name') or user.get('email') }}</div>
+                    <div class="text-sm text-gray-400 mt-1">{{ user.get('email') }}</div>
+                    <div class="mt-3 flex items-center gap-2">
+                        <span class="inline-block bg-emerald-700 text-emerald-100 px-4 py-1 rounded text-sm font-semibold capitalize">{{ user.get('role', 'client') }}</span>
+                        <span class="inline-block bg-slate-700 text-gray-200 px-2 py-1 rounded text-xs">{{ user.get('auth_type', 'unknown') }}</span>
+                    </div>
+                    <p class="mt-4 text-sm text-gray-300">Welcome back, {{ user.get('name') }}. This section shows your account details and recent activity.</p>
+                </div>
+            </div>
+
+            <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-300">
+                <div>
+                    <div class="font-semibold text-gray-200">User ID</div>
+                    <div class="mt-1">{{ user.get('sub', '—') }}</div>
+                </div>
+                <div>
+                    <div class="font-semibold text-gray-200">Issuer</div>
+                    <div class="mt-1">{{ user.get('iss', '—') }}</div>
+                </div>
+                <div>
+                    <div class="font-semibold text-gray-200">Email Verified</div>
+                    <div class="mt-1">{{ 'Yes' if user.get('email_verified') else 'No' }}</div>
+                </div>
+                <div>
+                    <div class="font-semibold text-gray-200">Last Login</div>
+                    <div class="mt-1">{{ session.get('last_login', '—') }}</div>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <h3 class="text-sm font-semibold text-gray-200">About</h3>
+                <p class="text-sm text-gray-300 mt-2">Here you can manage your profile information and view account details. If you'd like to update profile fields (name, picture), please use the Google account that you used to sign in or contact the site administrator.</p>
+            </div>
+
+            <div class="mt-6 flex gap-2">
+                <a href="{{ url_for('logout') }}" class="bg-red-700 px-4 py-2 rounded">Logout</a>
+                <a href="{{ url_for('index') }}" class="bg-blue-600 px-4 py-2 rounded">Home</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

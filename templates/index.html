@@ -18,8 +18,51 @@
 
     <div class="max-w-5xl mx-auto p-6 pb-32">
         <header class="flex justify-between items-center mb-8">
-            <h1 class="text-3xl font-bold text-blue-400 tracking-wider">❤️ Cardio AI</h1>
-            <span class="bg-blue-900 text-blue-200 px-3 py-1 rounded text-xs font-mono">v4.0 Ultimate</span>
+            <div class="flex items-center gap-3">
+                    {% if session.user %}
+                            <div class="relative" id="profile_wrap">
+                        <button id="profile_btn" onclick="toggleProfile()" class="flex items-center gap-2">
+                            <img src="{{ session.user.get('picture') or url_for('static', filename='images/avatar.svg') }}" alt="avatar" class="w-10 h-10 rounded-full border border-blue-400">
+                            <div class="text-sm hidden md:block">
+                                <div class="font-bold text-blue-300">{{ session.user.get('name') }}</div>
+                                <div class="text-xs text-gray-400">{{ session.user.get('email') }}</div>
+                            </div>
+                        </button>
+                        <span class="bg-emerald-700 text-emerald-100 px-2 py-1 rounded text-xs font-semibold capitalize">{{ session.get('role', 'client') }}</span>
+
+                        <div id="profile_dropdown" class="hidden absolute left-0 mt-3 w-48 bg-slate-800 border border-slate-700 rounded shadow-lg py-2 z-50">
+                            <a href="{{ url_for('profile') }}" class="block px-4 py-2 text-sm text-gray-200 hover:bg-slate-700">Profile</a>
+                            <a href="{{ url_for('logout') }}" class="block px-4 py-2 text-sm text-gray-200 hover:bg-slate-700">Logout</a>
+                        </div>
+                    </div>
+                    {% endif %}
+                <h1 class="text-3xl font-bold text-blue-400 tracking-wider">❤️ Cardio AI</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="bg-blue-900 text-blue-200 px-3 py-1 rounded text-xs font-mono">v4.0 Ultimate</span>
+                {% if session.user %}
+                <div class="relative" id="notif_wrap">
+                    <button id="notif_btn" onclick="toggleNotifications()" class="relative p-2 rounded bg-slate-800 hover:bg-slate-700">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118.6 14.2V11a6.002 6.002 0 00-4-5.659V4a2 2 0 10-4 0v1.341C7.67 6.165 6 8.388 6 11v3.2c0 .538-.214 1.055-.595 1.395L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                        </svg>
+                        <span id="notif_count" class="absolute -top-1 -right-1 bg-red-600 text-white text-xs px-1 rounded-full" style="display:none">0</span>
+                    </button>
+                    <div id="notif_dropdown" class="hidden absolute right-0 mt-3 w-96 bg-slate-800 border border-slate-700 rounded shadow-lg py-2 z-50">
+                        <div id="notif_list" class="max-h-64 overflow-y-auto"></div>
+                        <div class="border-t border-slate-700 p-2 text-right">
+                            <button onclick="clearNotifications()" class="text-xs text-red-400">Clear All</button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% if session.user and session.user.get('email') == ADMIN_EMAIL %}
+                    <a href="{{ url_for('admin_users') }}" class="bg-gray-700 text-white px-3 py-2 rounded text-sm font-semibold hover:opacity-90">Admin</a>
+                {% endif %}
+                {% if not session.user %}
+                    <a href="{{ url_for('login_page') }}" class="bg-amber-600 text-black px-3 py-2 rounded text-sm font-bold hover:opacity-90">Login</a>
+                {% endif %}
+            </div>
         </header>
 
         <div class="grid grid-cols-2 gap-4 mb-8">
@@ -104,6 +147,18 @@
         </div>
 
     </div>
+
+        <!-- Notification permission modal -->
+        <div id="notif_perm_modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-60">
+            <div class="bg-slate-800 text-white p-6 rounded-lg w-96 border border-slate-700">
+                <h3 class="text-lg font-bold mb-2">Enable Notifications?</h3>
+                <p class="text-sm text-gray-300 mb-4">Would you like to receive in-app health notifications and analysis summaries? You can change this later in your profile.</p>
+                <div class="flex justify-end gap-2">
+                    <button onclick="setNotifPermission(false)" class="px-3 py-2 rounded bg-slate-700 text-gray-200">Don't allow</button>
+                    <button onclick="setNotifPermission(true)" class="px-3 py-2 rounded bg-blue-600">Allow</button>
+                </div>
+            </div>
+        </div>
 
     <button onclick="toggleChat()" class="fixed bottom-6 right-6 bg-blue-600 p-4 rounded-full shadow-2xl text-2xl hover:scale-110 transition z-50">💬</button>
     
