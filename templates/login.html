@@ -5,9 +5,29 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Login - Cardio AI</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Darken form inputs for better contrast over background */
+        .login-card input, .login-card select {
+            background-color: rgba(15,23,42,0.9) !important;
+            border-color: rgba(148,163,184,0.2) !important;
+            color: #fff !important;
+        }
+        /* Decorative corner lines */
+        .login-card { position: relative; }
+        .login-card .corner { position: absolute; width: 18px; height: 18px; }
+        .login-card .corner.tl { left: -1px; top: -1px; border-top: 3px solid rgba(99,102,241,0.9); border-left: 3px solid rgba(99,102,241,0.9); }
+        .login-card .corner.tr { right: -1px; top: -1px; border-top: 3px solid rgba(34,197,94,0.85); border-right: 3px solid rgba(34,197,94,0.85); }
+        .login-card .corner.bl { left: -1px; bottom: -1px; border-bottom: 3px solid rgba(234,88,12,0.85); border-left: 3px solid rgba(234,88,12,0.85); }
+        .login-card .corner.br { right: -1px; bottom: -1px; border-bottom: 3px solid rgba(59,130,246,0.85); border-right: 3px solid rgba(59,130,246,0.85); }
+        /* Password field with eye icon */
+        .password-wrapper { position: relative; }
+        .password-wrapper input { padding-right: 40px; }
+        .toggle-password { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #9ca3af; transition: color 0.2s; }
+        .toggle-password:hover { color: #e5e7eb; }
+    </style>
 </head>
-<body class="bg-slate-900 text-white flex items-center justify-center h-screen">
-    <div class="w-full max-w-md bg-slate-800 p-8 rounded-lg border border-slate-700">
+<body class="text-white flex items-center justify-center h-screen" style="background-image: url('{{ url_for('static', filename='images/login_bg.webp') }}'); background-size: cover; background-position: center; background-attachment: fixed;">
+    <div class="w-full max-w-md p-8 rounded-lg border border-slate-700 login-card" style="background-color: rgba(15,23,42,0.95);">
         <h1 class="text-2xl font-bold text-blue-400 mb-4">Sign in to Cardio AI</h1>
 
         {% if error %}
@@ -17,20 +37,31 @@
         <div class="mb-3 text-sm text-red-300 bg-red-900 bg-opacity-30 p-3 rounded">{{ request.args.get('error') }}</div>
         {% endif %}
 
-        <form method="post" class="space-y-4" novalidate>
+        <form method="post" class="space-y-4" novalidate onsubmit="return validateLoginForm(event)">
             <input type="hidden" name="next" value="{{ next or url_for('index') }}">
             <div>
                 <label class="text-xs text-gray-400">Email</label>
-                <input name="email" type="email" required class="w-full mt-1 p-3 rounded bg-slate-900 border border-slate-700" placeholder="you@example.com">
+                <div class="relative">
+                    <input id="email_input" name="email" type="email" required class="w-full mt-1 p-3 rounded bg-slate-900 border border-slate-700 focus:border-blue-500 outline-none" placeholder="username123@gmail.com" oninput="handleEmailInput(event)">
+                </div>
+                <p id="email_error" class="text-xs text-red-400 mt-1" style="display:none;"></p>
+                <p class="text-xs text-gray-500 mt-1">Must contain letters, numbers and end with @gmail.com</p>
             </div>
             <div>
                 <label class="text-xs text-gray-400">Password</label>
-                <input name="password" type="password" required class="w-full mt-1 p-3 rounded bg-slate-900 border border-slate-700" placeholder="Enter your password">
+                <div class="password-wrapper mt-1">
+                    <input id="password_field" name="password" type="password" required class="w-full p-3 rounded bg-slate-900 border border-slate-700" placeholder="Enter your password">
+                    <svg class="toggle-password w-5 h-5" onclick="togglePasswordVisibility()" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path id="eye-icon" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path id="eye-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                </div>
                 <p class="text-xs text-gray-500 mt-1">Must be 6-10 chars, 1 special char (!@#$%^&*), 3+ letters</p>
             </div>
             <div>
                 <label class="text-xs text-gray-400">Login as</label>
                 <select name="role" class="w-full mt-1 p-3 rounded bg-slate-900 border border-slate-700" required>
+                    <option value="" disabled selected>Select role...</option>
                     <option value="client">Client</option>
                     <option value="doctor">Doctor</option>
                 </select>
@@ -44,5 +75,87 @@
             <a href="{{ url_for('google_login', next=next or url_for('index')) }}" class="flex-1 text-center bg-amber-500 text-black py-2 rounded font-bold">Sign in with Google</a>
         </div>
     </div>
+
+    <script>
+        function togglePasswordVisibility() {
+            const field = document.getElementById('password_field');
+            const eyePath = document.getElementById('eye-path');
+            const eyeIcon = document.getElementById('eye-icon');
+            
+            if (field.type === 'password') {
+                field.type = 'text';
+                // Change to eye-slash icon
+                eyePath.setAttribute('d', 'M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21');
+            } else {
+                field.type = 'password';
+                // Change back to eye icon
+                eyePath.setAttribute('d', 'M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z');
+            }
+        }
+
+        function handleEmailInput(event) {
+            const input = event.target;
+            const value = input.value.trim();
+            const errorEl = document.getElementById('email_error');
+            
+            // Real-time validation
+            errorEl.style.display = 'none';
+            if (value.length > 0) {
+                if (!isValidEmail(value)) {
+                    errorEl.textContent = 'Email must contain letters, numbers and end with @gmail.com';
+                    errorEl.style.display = 'block';
+                    input.classList.add('border-red-500');
+                    input.classList.remove('border-slate-700');
+                } else {
+                    input.classList.remove('border-red-500');
+                    input.classList.add('border-slate-700');
+                }
+            }
+        }
+
+        function isValidEmail(email) {
+            // Must contain letters, numbers, and end with @gmail.com
+            const hasLetters = /[a-zA-Z]/.test(email);
+            const hasNumbers = /[0-9]/.test(email);
+            const endsWithGmail = email.toLowerCase().endsWith('@gmail.com');
+            
+            // Check format: username@gmail.com with alphanumeric + dots/underscores/hyphens in username
+            const emailRegex = /^[a-zA-Z0-9._-]+@gmail\.com$/;
+            
+            return hasLetters && hasNumbers && endsWithGmail && emailRegex.test(email.toLowerCase());
+        }
+
+        function validateLoginForm(event) {
+            const emailInput = document.getElementById('email_input');
+            const passwordInput = document.getElementById('password_field');
+            const roleSelect = document.querySelector('select[name="role"]');
+            const errorEl = document.getElementById('email_error');
+            
+            let email = emailInput.value.trim();
+            
+            // Check email validation
+            if (!isValidEmail(email)) {
+                errorEl.textContent = 'Email must contain letters, numbers and end with @gmail.com';
+                errorEl.style.display = 'block';
+                event.preventDefault();
+                return false;
+            }
+            
+            // Check other fields
+            if (!passwordInput.value) {
+                alert('Please enter password');
+                event.preventDefault();
+                return false;
+            }
+            
+            if (!roleSelect.value) {
+                alert('Please select a role');
+                event.preventDefault();
+                return false;
+            }
+            
+            return true;
+        }
+    </script>
 </body>
 </html>

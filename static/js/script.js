@@ -2,12 +2,31 @@
 
 // --- INITIALIZATION ---
 document.addEventListener('DOMContentLoaded', () => {
-    // Force Home Mode visible on start
-    showMode('home');
+    // Show initial mode based on server-provided value (client/doctor) or default to home
+    try {
+        const role = (document && document.body && document.body.dataset) ? document.body.dataset.role : '';
+        const init = (role === 'client') ? 'home' : (role === 'doctor') ? 'clinical' : 'home';
+        showMode(init);
+    } catch (e) {
+        showMode('home');
+    }
     // Load Chat History if available
     loadChatHistory(); 
     // Load notification permission and notifications if allowed
     if (typeof checkNotifPermission === 'function') checkNotifPermission();
+    
+    // Close results overlay when clicking outside the popup
+    const resultsOverlay = document.getElementById('results_overlay');
+    if (resultsOverlay) {
+        resultsOverlay.addEventListener('click', (e) => {
+            if (e.target === resultsOverlay) closeResultsOverlay();
+        });
+    }
+    
+    // Close results overlay on ESC key
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeResultsOverlay();
+    });
 });
 
 // --- MODE SWITCHER ---
@@ -21,17 +40,17 @@ function showMode(mode) {
     const btnB = document.getElementById('btn_mode_b');
     
     // Reset Buttons
-    btnA.classList.remove('border-blue-500', 'bg-slate-700');
-    btnB.classList.remove('border-emerald-500', 'bg-slate-700');
+    if (btnA && btnA.classList) btnA.classList.remove('border-blue-500', 'bg-slate-700');
+    if (btnB && btnB.classList) btnB.classList.remove('border-emerald-500', 'bg-slate-700');
 
     // Show Selected
     if (mode === 'home') {
         document.getElementById('home_mode').classList.remove('hidden');
-        btnA.classList.add('border-blue-500', 'bg-slate-700');
+        if (btnA && btnA.classList) btnA.classList.add('border-blue-500', 'bg-slate-700');
         setInsightImage('/static/images/importance_mode_a.png?t=' + Date.now());
     } else {
         document.getElementById('clinical_mode').classList.remove('hidden');
-        btnB.classList.add('border-emerald-500', 'bg-slate-700');
+        if (btnB && btnB.classList) btnB.classList.add('border-emerald-500', 'bg-slate-700');
         setInsightImage('/static/images/importance_mode_b.png?t=' + Date.now());
     }
 
@@ -66,11 +85,18 @@ async function predict(e, mode) {
         });
     }
 
+    // Show processing overlay
+    const overlay = document.getElementById('processing_overlay');
+    if (overlay) overlay.classList.remove('hidden');
+
     try {
         const res = await fetch(`/predict/${mode}`, {
             method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), credentials: 'same-origin'
         });
         const result = await res.json();
+        
+        // Hide processing overlay
+        if (overlay) overlay.classList.add('hidden');
         
         if (result.error) {
             alert(result.error);
@@ -78,23 +104,57 @@ async function predict(e, mode) {
             updateResult(result.probability);
             form.reset(); // Clear Form
         }
-    } catch (err) { alert("Server Error"); }
+    } catch (err) { 
+        // Hide processing overlay on error
+        if (overlay) overlay.classList.add('hidden');
+        alert("Server Error"); 
+    }
 }
 
 function updateResult(score) {
+    // Update dashboard score
     const scoreText = document.getElementById('res_score');
     const badge = document.getElementById('res_badge');
     
     scoreText.innerText = score + "%";
     if (score > 50) {
         badge.innerText = "⚠️ HIGH RISK";
-        badge.className = "text-sm bg-red-600 px-3 py-1 rounded-full mt-3 font-bold animate-pulse";
+        badge.className = "results-risk-badge bg-red-600 text-white";
     } else {
         badge.innerText = "✅ LOW RISK";
-        badge.className = "text-sm bg-emerald-600 px-3 py-1 rounded-full mt-3 font-bold";
+        badge.className = "results-risk-badge bg-emerald-600 text-white";
     }
+    
+    // Update results popup score
+    const popupScore = document.getElementById('results_score');
+    const popupBadge = document.getElementById('results_badge');
+    
+    if (popupScore) popupScore.innerText = score + "%";
+    if (popupBadge) {
+        if (score > 50) {
+            popupBadge.innerText = "⚠️ HIGH RISK";
+            popupBadge.className = "results-risk-badge bg-red-600 text-white";
+        } else {
+            popupBadge.innerText = "✅ LOW RISK";
+            popupBadge.className = "results-risk-badge bg-emerald-600 text-white";
+        }
+    }
+    
+    // Show results popup overlay
+    const resultsOverlay = document.getElementById('results_overlay');
+    if (resultsOverlay) {
+        resultsOverlay.classList.remove('hidden');
+    }
+    
     // Refresh notifications after analysis
     if (typeof fetchNotifications === 'function') fetchNotifications();
+}
+
+function closeResultsOverlay() {
+    const resultsOverlay = document.getElementById('results_overlay');
+    if (resultsOverlay) {
+        resultsOverlay.classList.add('hidden');
+    }
 }
 
 // --- NOTIFICATIONS ---
@@ -206,14 +266,27 @@ async function scanECG() {
     const fileInput = document.getElementById('ecg_file');
     if (!fileInput.files[0]) return alert("Select CSV");
     
+    // Show processing overlay
+    const overlay = document.getElementById('processing_overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    
     const fd = new FormData(); fd.append('file', fileInput.files[0]);
     document.getElementById('ecg_res').innerText = "Analyzing...";
     
-    const res = await fetch('/predict/ecg', { method: 'POST', body: fd, credentials: 'same-origin' });
-    const result = await res.json();
-    
-    document.getElementById('ecg_res').innerText = result.error ? "Error" : `Diagnosis: ${result.diagnosis} (${result.confidence}%)`;
-    if (!result.error) updateResult(result.confidence);
+    try {
+        const res = await fetch('/predict/ecg', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const result = await res.json();
+        
+        // Hide processing overlay
+        if (overlay) overlay.classList.add('hidden');
+        
+        document.getElementById('ecg_res').innerText = result.error ? "Error" : `Diagnosis: ${result.diagnosis} (${result.confidence}%)`;
+        if (!result.error) updateResult(result.confidence);
+    } catch (err) {
+        // Hide processing overlay on error
+        if (overlay) overlay.classList.add('hidden');
+        alert("Server Error");
+    }
 }
 
 // --- CHATBOT HISTORY SYSTEM ---

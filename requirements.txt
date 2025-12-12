@@ -13,3 +13,8 @@ requests
 google-cloud-firestore
 bcrypt
 email-validator
+openai
+python-dotenv
+google-auth
+google-auth-oauthlib
+flask-cors

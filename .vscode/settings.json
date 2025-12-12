@@ -1,0 +1,14 @@
+{
+    // Treat HTML templates as Jinja so Jinja syntax ({{ }}, {% %}) is recognized by the editor
+    // This file only configures the editor; it does not modify the application behavior.
+    "files.associations": {
+        "*.html": "jinja-html"
+    },
+    // If you prefer the 'jinja' language id instead, change to "jinja" above depending on installed extension.
+    // If you still see red lines after this change, install a Jinja extension such as "wholroyd.jinja" or "samuelcolvin.jinjahtml" in VS Code.
+    "editor.quickSuggestions": {
+        "other": true,
+        "comments": false,
+        "strings": true
+    }
+}

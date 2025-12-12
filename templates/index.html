@@ -12,17 +12,149 @@
         /* Chat Scrollbar */
         #chat_log::-webkit-scrollbar { width: 5px; }
         #chat_log::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 5px; }
+        /* Heart Pumping Animation */
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.1); }
+            50% { transform: scale(1); }
+            75% { transform: scale(1.05); }
+        }
+        .heart-pump { animation: heartbeat 0.8s infinite; }
+        .processing-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 70;
+            backdrop-filter: blur(4px);
+        }
+        .processing-content {
+            text-align: center;
+        }
+        .heart-icon {
+            font-size: 3rem;
+            margin-bottom: 0.75rem;
+            display: inline-block;
+        }
+        /* Results Popup Animation */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.5) rotate(-5deg); }
+            50% { transform: scale(1.05) rotate(2deg); }
+            100% { opacity: 1; transform: scale(1) rotate(0deg); }
+        }
+        .results-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 80;
+            backdrop-filter: blur(5px);
+        }
+        .results-popup {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #3b82f6;
+            border-radius: 20px;
+            padding: 3rem 2rem;
+            text-align: center;
+            max-width: 500px;
+            animation: popIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 20px 60px rgba(59, 130, 246, 0.5);
+        }
+        .results-heart-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            animation: heartbeat 1s ease-in-out infinite;
+        }
+        .results-risk-score {
+            font-size: 3.5rem;
+            font-weight: bold;
+            margin: 1rem 0;
+            background: linear-gradient(90deg, #3b82f6, #06b6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .results-risk-label {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            color: #e0f2fe;
+        }
+        .results-risk-badge {
+            display: inline-block;
+            padding: 0.75rem 1.5rem;
+            border-radius: 50px;
+            font-weight: bold;
+            margin: 1rem 0;
+            font-size: 1.1rem;
+        }
+        .results-close-btn {
+            margin-top: 1.5rem;
+            padding: 0.75rem 2rem;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .results-close-btn:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+        }
+        /* Main Container with Overlay */
+        .main-container {
+            background: rgba(15, 23, 42, 0.25);
+            backdrop-filter: blur(2px);
+        }
+        /* Hide scrollbar for main container */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="bg-slate-900 text-white font-sans">
+<body class="bg-slate-900 text-white font-sans" data-role="{{ session.get('role') or 'guest' }}" style="background-image: url('{{ url_for('static', filename='images/home_bg.avif') }}'); background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed; min-height: 100vh;">
 
-    <div class="max-w-5xl mx-auto p-6 pb-32">
+    <!-- Processing Overlay (for all predictions) -->
+    <div id="processing_overlay" class="processing-overlay hidden">
+        <div class="processing-content">
+            <div class="heart-icon heart-pump">❤️</div>
+            <p class="text-lg font-semibold text-blue-200 mt-4">Analyzing...</p>
+            <p class="text-sm text-gray-300 mt-2">Please wait while we process your data</p>
+        </div>
+    </div>
+
+    <!-- Results Popup Overlay -->
+    <div id="results_overlay" class="results-overlay hidden">
+        <div class="results-popup">
+            <div class="results-heart-icon">❤️</div>
+            <p class="results-risk-label">Risk Analysis Complete</p>
+            <div class="results-risk-score" id="results_score">--%</div>
+            <div id="results_badge" class="results-risk-badge"></div>
+            <p class="text-gray-300 text-sm mt-4">Your cardiovascular risk assessment has been calculated</p>
+            <button onclick="closeResultsOverlay()" class="results-close-btn">View Dashboard</button>
+        </div>
+    </div>
+
+    <div class="max-w-5xl mx-auto p-6 pb-32 main-container rounded-xl">
         <header class="flex justify-between items-center mb-8">
+            <!-- Left: Profile -->
             <div class="flex items-center gap-3">
                     {% if session.user %}
                             <div class="relative" id="profile_wrap">
                         <button id="profile_btn" onclick="toggleProfile()" class="flex items-center gap-2">
-                            <img src="{{ session.user.get('picture') or url_for('static', filename='images/avatar.svg') }}" alt="avatar" class="w-10 h-10 rounded-full border border-blue-400">
+                            {% if session.get('role') == 'client' %}
+                                <img src="{{ url_for('static', filename='images/client.jpg') }}" alt="avatar" class="w-10 h-10 object-cover bg-white rounded-full border border-blue-400">
+                            {% elif session.get('role') == 'doctor' %}
+                                <img src="{{ url_for('static', filename='images/doctor.jpg') }}" alt="avatar" class="w-10 h-10 object-cover bg-white rounded-full border border-blue-400">
+                            {% else %}
+                                <img src="{{ url_for('static', filename='images/profile.png') }}" alt="avatar" class="w-10 h-10 object-cover bg-white rounded-full border border-blue-400">
+                            {% endif %}
                             <div class="text-sm hidden md:block">
                                 <div class="font-bold text-blue-300">{{ session.user.get('name') }}</div>
                                 <div class="text-xs text-gray-400">{{ session.user.get('email') }}</div>
@@ -36,12 +168,18 @@
                         </div>
                     </div>
                     {% endif %}
-                <h1 class="text-3xl font-bold text-blue-400 tracking-wider">❤️ Cardio AI</h1>
             </div>
-            <div class="flex items-center gap-4">
+            
+            <!-- Center: Logo and Title -->
+            <div class="flex flex-col items-center gap-1">
+                <h1 class="text-3xl font-bold text-blue-400 tracking-wide">❤️ Cardio AI</h1>
+            </div>
+            
+            <!-- Right: Version and Notification -->
+            <div class="flex items-center gap-2">
                 <span class="bg-blue-900 text-blue-200 px-3 py-1 rounded text-xs font-mono">v4.0 Ultimate</span>
                 {% if session.user %}
-                <div class="relative" id="notif_wrap">
+                <div class="relative" id="notif_wrap" style="margin-right: 0.5cm;">
                     <button id="notif_btn" onclick="toggleNotifications()" class="relative p-2 rounded bg-slate-800 hover:bg-slate-700">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118.6 14.2V11a6.002 6.002 0 00-4-5.659V4a2 2 0 10-4 0v1.341C7.67 6.165 6 8.388 6 11v3.2c0 .538-.214 1.055-.595 1.395L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -66,6 +204,22 @@
         </header>
 
         <div class="grid grid-cols-2 gap-4 mb-8">
+            {% set role = session.get('role') %}
+            {% if role == 'client' %}
+            <div class="col-span-2">
+                <div class="mode-btn bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-lg text-center">
+                    <div class="text-xl font-bold">🏠 Home Screening</div>
+                    <p class="text-xs text-gray-400">Lifestyle Assessment (Client)</p>
+                </div>
+            </div>
+            {% elif role == 'doctor' %}
+            <div class="col-span-2">
+                <div class="mode-btn bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-lg text-center">
+                    <div class="text-xl font-bold">🏥 Clinical Doctor</div>
+                    <p class="text-xs text-gray-400">Clinical Doctor Dashboard</p>
+                </div>
+            </div>
+            {% else %}
             <button onclick="showMode('home')" id="btn_mode_a" class="mode-btn bg-slate-800 p-4 rounded-xl border border-slate-700 hover:border-blue-500 transition shadow-lg">
                 <div class="text-xl font-bold">🏠 Home Screening</div>
                 <p class="text-xs text-gray-400">Lifestyle Assessment</p>
@@ -74,6 +228,7 @@
                 <div class="text-xl font-bold">🏥 Clinical Doctor</div>
                 <p class="text-xs text-gray-400">Medical Reports & ECG</p>
             </button>
+            {% endif %}
         </div>
 
         <div id="insights" class="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4 fade-in">
@@ -96,8 +251,8 @@
             </div>
         </div>
 
-        <div id="home_mode" class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-2xl fade-in hidden">
-            <h2 class="text-xl font-bold mb-6 text-blue-400 flex items-center gap-2">📄 Patient Lifestyle Form</h2>
+        <div id="home_mode" class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-2xl fade-in {% if session.get('role') != 'client' %}hidden{% endif %}">
+            <h2 class="text-xl font-bold mb-6 text-blue-400 text-center">📄 Patient Lifestyle Form</h2>
             <div class="text-xs text-gray-400 mb-4">Enter numeric values (years, cm, kg, mmHg). Use the selectors for Yes/No.</div>
             <form onsubmit="predict(event, 'mode_a')" class="grid grid-cols-2 gap-5">
                 <div><label class="text-xs text-gray-500 uppercase font-bold">Age</label><input id="a_age" type="number" min="0" max="120" step="1" class="w-full bg-slate-900 p-3 rounded border border-slate-600 focus:border-blue-500 outline-none" required placeholder="Years"></div>
@@ -116,8 +271,8 @@
             </form>
         </div>
 
-        <div id="clinical_mode" class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-2xl fade-in hidden">
-            <h2 class="text-xl font-bold mb-6 text-emerald-400 flex items-center gap-2">🩺 Clinical Lab Report</h2>
+        <div id="clinical_mode" class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-2xl fade-in {% if session.get('role') != 'doctor' %}hidden{% endif %}">
+            <h2 class="text-xl font-bold mb-6 text-emerald-400 text-center">🩺 Clinical Lab Report</h2>
             <div class="text-xs text-gray-400 mb-3">Clinical inputs are numeric; leave blank to use defaults. Placeholders show typical ranges.</div>
             <form onsubmit="predict(event, 'mode_b')" class="grid grid-cols-3 gap-3">
                 <input id="b_age" name="b_age" type="number" min="0" max="120" placeholder="Age (0-120)" class="bg-slate-900 p-2 rounded border border-slate-600" title="Age in years">
@@ -160,6 +315,179 @@
             </div>
         </div>
 
+        <!-- Instructions Modal -->
+        <div id="instructions_modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-60 overflow-y-auto">
+            <div class="bg-slate-800 text-white p-8 rounded-lg w-full max-w-4xl border border-slate-700 my-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold text-blue-400">📚 Instructions & Guide</h2>
+                    <button onclick="closeInstructions()" class="text-gray-400 hover:text-white text-2xl">✕</button>
+                </div>
+                
+                <div class="space-y-6 max-h-96 overflow-y-auto no-scrollbar">
+                    {% if session.get('role') == 'client' %}
+                    <!-- Client Instructions -->
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-blue-300">🏥 About Cardio AI - Patient Screening Module</h3>
+                        <p class="text-gray-300 leading-relaxed">Cardio AI is an advanced cardiovascular health assessment platform designed to help individuals understand their heart disease risk based on their lifestyle and health parameters. This Patient Lifestyle Screening module enables you to perform a comprehensive home screening by inputting personal health metrics. The application uses machine learning algorithms trained on medical data to analyze your risk factors and provide personalized health recommendations. This tool is NOT a substitute for professional medical advice; rather, it serves as an educational and preliminary assessment tool to help you understand your cardiovascular health status and identify areas where lifestyle modifications may be beneficial.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-blue-300">📊 Risk Factors Analysis & Prediction</h3>
+                        <p class="text-gray-300 leading-relaxed">The Risk Factors Analysis displays a visual representation of key health indicators affecting your cardiovascular health. After you submit your screening form, our AI system analyzes multiple factors including blood pressure, body mass index (BMI), smoking status, alcohol consumption, and physical activity level. The prediction model calculates your cardiovascular risk percentage based on these inputs. A higher percentage indicates increased risk and suggests the need for lifestyle modifications or medical consultation. The analysis is generated using advanced machine learning techniques that identify which specific factors contribute most to your risk score, allowing us to provide tailored suggestions addressing your individual health concerns.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-blue-300">📝 Input Fields Explanation</h3>
+                        <div class="space-y-3 text-gray-300">
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Age (Years)</p>
+                                <p>Your current age in years. Normal range is 18-100 years. Age is a significant factor in cardiovascular risk assessment as risk generally increases with age. Younger individuals typically have lower baseline risk, while those over 40 require more careful monitoring.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Gender</p>
+                                <p>Select Female (1) or Male (2). Biological sex differences affect cardiovascular risk profiles. Men typically develop heart disease earlier than women, though post-menopausal women's risk increases significantly. This field helps personalize risk assessment based on established medical research.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Height (cm)</p>
+                                <p>Your height in centimeters. Normal adult height ranges from 150-200 cm. This value is used to calculate your Body Mass Index (BMI), which is essential for assessing whether you are underweight, normal weight, overweight, or obese. Accurate height measurement is crucial for proper BMI calculation.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Weight (kg)</p>
+                                <p>Your current body weight in kilograms. Normal adult weight varies widely based on height and build, ranging typically from 40-150 kg. Combined with height, weight determines your BMI. Regular weight monitoring helps track lifestyle intervention effectiveness and health progress over time.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Systolic Blood Pressure (Sys BP, mmHg)</p>
+                                <p>The upper blood pressure number measured in millimeters of mercury (mmHg). Normal systolic pressure is less than 120 mmHg. Elevated (120-129), High BP Stage 1 (130-139), and Stage 2 (≥140) indicate progressively higher cardiovascular risk. Regular BP monitoring is essential for early detection of hypertension.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Diastolic Blood Pressure (Dia BP, mmHg)</p>
+                                <p>The lower blood pressure number measured in mmHg. Normal diastolic pressure is less than 80 mmHg. Values 80-89 indicate elevated pressure, 90-99 indicate Stage 1 hypertension, and ≥100 indicate Stage 2 hypertension. Diastolic pressure also significantly influences cardiovascular risk assessment.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Smoker Status (Yes/No)</p>
+                                <p>Indicates whether you currently smoke cigarettes. Smoking is one of the most significant modifiable cardiovascular risk factors. Smokers have substantially higher risk of heart attack and stroke compared to non-smokers. Quitting smoking provides rapid cardiovascular benefits even for long-term smokers.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Alcohol Consumption (Yes/No)</p>
+                                <p>Indicates whether you consume alcohol regularly. Moderate alcohol consumption may have some cardiovascular benefits, but excessive alcohol increases blood pressure, triglycerides, and arrhythmia risk. Guidelines recommend limiting intake to 1-2 drinks daily for optimal cardiovascular health.</p>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-blue-200">Physical Activity (Active/Inactive)</p>
+                                <p>Indicates your regular physical activity level. Active means exercising at least 150 minutes weekly of moderate intensity or 75 minutes of vigorous intensity. Physical activity strengthens the heart, improves circulation, helps maintain healthy weight, and reduces multiple cardiovascular risk factors significantly.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-blue-300">💡 How to Use This Application</h3>
+                        <p class="text-gray-300 leading-relaxed">Enter your health information accurately in the Patient Lifestyle Form. Take your blood pressure before entering values for highest accuracy. Select your smoking and alcohol status truthfully for reliable assessment. Once submitted, the application analyzes your data and displays a risk percentage. Based on this assessment, you receive personalized suggestions addressing your specific risk factors. Review the contributing factors and recommendations carefully. If your risk score is high or if you have concerning symptoms, consult a healthcare provider. Use this tool periodically to track changes in your health profile and the effectiveness of lifestyle modifications.</p>
+                    </div>
+
+                    {% elif session.get('role') == 'doctor' %}
+                    <!-- Doctor Instructions -->
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-emerald-300">🏥 About Cardio AI - Clinical Doctor Module</h3>
+                        <p class="text-gray-300 leading-relaxed">Cardio AI's Clinical Doctor Module is a sophisticated medical decision-support tool designed for healthcare professionals to assess cardiovascular disease risk using comprehensive clinical laboratory data and ECG analysis. This module integrates advanced machine learning algorithms trained on extensive clinical datasets to provide evidence-based risk stratification for patient populations. The clinical module processes both structured clinical laboratory parameters and unstructured ECG signal data through deep learning models. This tool augments clinical judgment and should be used in conjunction with comprehensive patient evaluation, physical examination, and clinical expertise. The risk scores generated are diagnostic aids and not standalone diagnostic conclusions.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-emerald-300">📊 Risk Factors Analysis & Clinical Interpretation</h3>
+                        <p class="text-gray-300 leading-relaxed">The Risk Factors Analysis provides a visual summary of critical clinical indicators derived from laboratory results. The prediction model evaluates complex interactions between multiple pathophysiological parameters including blood pressure, cholesterol profiles, glucose metabolism, cardiac rhythm, and myocardial perfusion indicators. The generated risk percentage reflects the probability of significant coronary artery disease or adverse cardiac events. The analysis identifies specific contributing factors such as hypertension, dyslipidemia, diabetes indicators, and ECG abnormalities. Medical interpretation should consider the patient's clinical presentation, symptomatology, additional diagnostic findings, and individual risk modifiers. The system provides differential risk assessment enabling stratification of patients for intensity of follow-up and therapeutic intervention.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-emerald-300">🔬 Clinical Input Fields Specification</h3>
+                        <div class="space-y-3 text-gray-300">
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Age (Years)</p>
+                                <p>Patient age in years. Range: 0-120. Age is a critical non-modifiable risk factor. Categorical risk increases significantly after age 40 in males and 50 in females (post-menopausal). Age-adjusted risk assessment enables appropriate risk stratification and guides intensity of preventive interventions in different age demographics.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Sex (0=Female, 1=Male)</p>
+                                <p>Biological sex classification. Female (0) or Male (1). Sex differences in cardiovascular pathophysiology include hormonal influences, presentation patterns, and outcome trajectories. Pre-menopausal females have lower event rates; post-menopausal women approach male risk profiles. Sex-specific interpretation enhances diagnostic accuracy.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Chest Pain Type (0-3)</p>
+                                <p>Classification of presenting chest pain symptom: 0=Typical Angina (substernal, exertional, relieved by rest), 1=Atypical Angina (variable presentation), 2=Non-anginal (pleuritic, positional), 3=Asymptomatic. Chest pain type is highly predictive of underlying coronary pathology. Typical angina indicates higher pretest probability of significant disease.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Resting Blood Pressure (trestbps, mmHg)</p>
+                                <p>Systolic blood pressure measured at rest in mmHg. Normal <120, Elevated 120-129, Stage 1 HTN 130-139, Stage 2 HTN ≥140. Hypertension is both a risk factor and manifestation of coronary disease. Accurate measurement requires standardized methodology with patient in seated position for 5 minutes.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Serum Cholesterol (chol, mg/dL)</p>
+                                <p>Total serum cholesterol concentration. Desirable <200 mg/dL, Borderline 200-239, High ≥240. Cholesterol is a key modifiable risk factor. The relationship is continuous and graded. Consider lipid panel components (LDL, HDL, triglycerides) alongside total cholesterol for comprehensive dyslipidemia assessment and therapeutic decisions.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Fasting Blood Sugar (fbs, 0 or 1)</p>
+                                <p>Fasting blood glucose status: 0 if <120 mg/dL, 1 if ≥120 mg/dL. Elevated fasting glucose indicates impaired glucose tolerance or diabetes, both strong risk factors for coronary disease. Hyperglycemia worsens atherosclerotic risk through multiple pathways including endothelial dysfunction and inflammation. Consider HbA1c for glucose control assessment.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Resting Electrocardiogram (restecg, 0-2)</p>
+                                <p>ECG findings at rest: 0=Normal, 1=ST-T wave abnormality (non-specific), 2=Left Ventricular Hypertrophy (by Estes criteria). Resting ECG abnormalities indicate structural or electrical changes associated with higher disease probability. ST-T changes may reflect ischemia, and LVH suggests chronic hypertension with cardiac adaptation.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Maximum Heart Rate Achieved (thalach, bpm)</p>
+                                <p>Highest heart rate achieved during stress testing in beats per minute. Normal age-predicted max HR ≈ 220-age. Lower max HR achieved may indicate functional limitation or ischemic response. Heart rate response is prognostically important; blunted chronotropic response suggests worse prognosis and possible significant disease.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Exercise Induced Angina (exang, 0=No, 1=Yes)</p>
+                                <p>Whether chest pain occurred during stress testing. 0=No angina, 1=Angina induced by exercise. Exercise-induced angina is highly specific for significant coronary disease, indicating myocardial ischemia provoked by increased demand. Its presence substantially increases disease probability and indicates need for revascularization consideration.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">ST Depression (oldpeak)</p>
+                                <p>ST segment depression induced by exercise relative to rest, measured in mm. Values ≥0.1 mm suggest exercise-induced ischemia. ST depression magnitude correlates with disease severity; greater depression indicates more extensive or severe coronary stenosis. Normal value is 0; abnormal values require clinical correlation with symptoms.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">ST Slope (slope, 0-2)</p>
+                                <p>Slope of ST segment during peak exercise: 0=Downsloping (most concerning), 1=Flat, 2=Upsloping (most favorable). ST slope during stress testing provides prognostic information; downsloping ST segment suggests more extensive disease and higher event risk. Upsloping generally indicates more favorable prognosis even with ST depression.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Number of Major Vessels (ca, 0-4)</p>
+                                <p>Number of major coronary arteries with significant stenosis (≥50% diameter reduction) detected by angiography. 0=No vessels, 1-3=Number of affected vessels, 4=Left main disease (highest risk). Number of diseased vessels is critical for risk stratification and guides revascularization decisions; multivessel disease carries higher event risk.</p>
+                            </div>
+
+                            <div class="bg-slate-900 p-4 rounded">
+                                <p class="font-semibold text-emerald-200">Thalassemia Type (thal, 0-3)</p>
+                                <p>Myocardial perfusion imaging (stress testing) result: 0=No defect, 1=Fixed defect (scar), 2=Reversible defect (ischemia), 3=Mixed defect. Reversible perfusion defects indicate stress-induced myocardial ischemia and are highly specific for significant coronary disease. Fixed defects suggest prior infarction. Interpretation requires clinical correlation with patient symptoms.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-bold text-emerald-300">💡 Clinical Workflow & Best Practices</h3>
+                        <p class="text-gray-300 leading-relaxed">Input complete and accurate clinical data. Ensure laboratory values are recent and performed under appropriate conditions (fasting for glucose/lipids). Review ECG interpretation for accuracy. Stress test parameters should reflect actual measurements. Analyze generated risk score considering Framingham Risk Score, ASCVD Risk Estimator, and other established algorithms for comparative risk assessment. The AI prediction augments but does not replace clinical judgment. For high-risk patients, consider additional testing (advanced lipid panels, inflammation markers, imaging modalities). Document clinical rationale for all therapeutic decisions. Utilize periodic reassessment to monitor treatment response and disease progression. Always maintain comprehensive patient evaluation incorporating history, physical examination, and clinical context.</p>
+                    </div>
+
+                    {% else %}
+                    <p class="text-gray-300">Please complete role selection to view appropriate instructions.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Instruction Button -->
+        <button onclick="openInstructions()" class="fixed bottom-6 left-6 bg-emerald-600 hover:bg-emerald-500 p-4 rounded-full shadow-2xl text-2xl transition z-40">📚</button>
+
     <button onclick="toggleChat()" class="fixed bottom-6 right-6 bg-blue-600 p-4 rounded-full shadow-2xl text-2xl hover:scale-110 transition z-50">💬</button>
     
     <div id="chat_box" class="hidden fixed bottom-24 right-6 w-80 md:w-96 bg-slate-800 border border-slate-600 rounded-2xl shadow-2xl flex flex-col overflow-hidden z-50" style="height: 500px;">
@@ -183,6 +511,29 @@
         </form>
     </div>
 
+    <script>
+        // Set initial UI mode based on server-side role: 'home' for clients, 'clinical' for doctors
+        window.INITIAL_MODE = {{ ('home' if session.get('role') == 'client' else 'clinical' if session.get('role') == 'doctor' else 'home') | tojson }};
+        
+        // Instructions Modal Functions
+        function openInstructions() {
+            document.getElementById('instructions_modal').classList.remove('hidden');
+        }
+        
+        function closeInstructions() {
+            document.getElementById('instructions_modal').classList.add('hidden');
+        }
+        
+        // Close modal when clicking outside of it
+        document.addEventListener('DOMContentLoaded', function() {
+            const modal = document.getElementById('instructions_modal');
+            modal.addEventListener('click', function(event) {
+                if (event.target === modal) {
+                    closeInstructions();
+                }
+            });
+        });
+    </script>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>
