@@ -7,8 +7,6 @@
 ---
 ## 🎤 Project Presentation (PPT)
 
-[Click here to .0view the PPT](https://docs.google.com/presentation/d/12d6iTzoMQVUg4mbYKKv6GYb-YsJKnNEY/edit?usp=drivesdk&ouid=105593912033251703421&rtpof=true&sd=true)
-
 
 [Click here to view the PPT](https://docs.google.com/presentation/d/12d6iTzoMQVUg4mbYKKv6GYb-YsJKnNEY/edit?usp=drivesdk&ouid=105593912033251703421&rtpof=true&sd=true)
 
